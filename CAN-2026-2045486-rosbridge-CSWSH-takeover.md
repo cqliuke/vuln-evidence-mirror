@@ -1,57 +1,17 @@
 # rosbridge_suite — cross-origin WebSocket hijack, unauthenticated drive-by robot control (CAN-2026-2045486)
 
 **MITRE CAN:** CAN-2026-2045486
-**Evidence date:** 2026-12-12 (mirror)  
+**Evidence date:** 2026-12-10 (mirror)  
 **Status:** CVE ID requested via MITRE CNA-LR; this page is the durable evidence mirror.  
 **Contact:** waterhunter2000@gmail.com
 
+## Description (as submitted to MITRE)
+
+RobotWebTools rosbridge_suite exposes a WebSocket bridge (default port 9090) whose check_origin() returns True unconditionally on all code branches, and the bridge ships with no authentication by default. Any web page visited by an operator on the robot's network can therefore open a cross-origin WebSocket to rosbridge and drive the robot: publish topics (e.g. /cmd_vel velocity commands), call services, and read every topic.
+
+Verified at runtime in a ROS2 Humble container: an attack page served from a different origin connected to ws://localhost:9090, a /cmd_vel Publisher was created, and an echo subscriber captured Twist x=0.5 / z=0.5 (drive-by takeover, no credentials). Dedup: NVD zero results; repository GHSA only covers params_glob (unrelated); zero prior issues. CVSS 3.1: 8.0 (AV:N/AC:L/PR:L/UI:R/S:U/C:H/I:H/A:H). Vendors notified 2026-11-25 (Fictionlab maintainers + security@openrobotics.org).
+
 ---
-
-## Finding writeup
-
-```
-# CAN-2026-2045486 — rosbridge_server 跨源 WebSocket 劫持（任意网页 drive-by 遥控机器人）
-
-> 目标：RobotWebTools/rosbridge_suite（Open Robotics 社区，ROS 标准桥）
-> 类型：CWE-346 Origin Validation Error + 默认无鉴权
-> 影响：所有维护分支（ros2/master/humble/iron/jazzy/kilted/ros1），≤1.3.7
-> 提交：MITRE CNA-LR **CAN-2026-2045486**（2026-11-26 00:04 提交成功，Reserved 表已消失）
-> 厂商通报：2026-11-25 邮件至维护者（Fictionlab bsowa123@gmail.com）+ security@openrobotics.org
-> 公开证明：https://github.com/waterhunter2000-svg/vulnerability-reports/issues/15（匿名 200）
-
-## 根因
-`rosbridge_server/src/rosbridge_server/websocket_handler.py`：
-```python
-def check_origin(self, origin: str) -> bool:   # L247，全分支一致
-    return True
-```
-- Tornado 的 WS 默认会拒绝跨源 upgrade，rosbridge 显式放行所有来源，且**无任何配置项**可限制 origin
-- 默认无鉴权（rosauth 可选且默认关闭）
-→ 受害者浏览器打开任意网页 → 网页直连 `ws://localhost:9090`（跨源放行）→ 完全控制 rosbridge
-
-## 运行时复现（ROS2 Humble，ros-humble-rosbridge-server 默认配置）
-1. 容器 `ros:humble-ros-base` + `apt install ros-humble-rosbridge-server` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
-2. 攻击页（origin=`http://127.0.0.1:8088`）`evil.html`：连 `ws://localhost:9090`，advertise+publish `/cmd_vel`（Twist x=0.5, z=0.5）
-3. 浏览器打开攻击页：
-   - 页面日志：`[+] connected ... (cross-origin accepted)`、`published Twist #1..#5`
-   - rosbridge 日志：`Client connected. 1 clients total.`
-   - `ros2 topic info /cmd_vel` → Publisher count: 1
-   - `ros2 topic echo /cmd_vel --once` → 捕获 x=0.5/z=0.5
-
-## 影响
-即使 rosbridge 只绑 localhost、机器人处于隔离内网，运营者**访问任意网页**即被 drive-by 接管：发布物理运动指令、调用服务、读取全部话题（传感器/相机/地图数据）。
-
-## 查重
-- NVD `rosbridge`：0 条
-- 仓库 GHSA：仅 GHSA-gw49-rmg5-6f5f（rosapi params_glob fail-open，2026-08-13，不同问题）
-- 仓库 issues：check_origin/origin/hijacking/csrf 均 0 条
-
-## 文件
-| 文件 | 说明 |
-|---|---|
-| evil.html | 攻击页源码 |
-| evidence_20261125.txt | 三方日志证据（页面/容器/ROS 图） |
-```
 
 ## Runtime PoC evidence
 
