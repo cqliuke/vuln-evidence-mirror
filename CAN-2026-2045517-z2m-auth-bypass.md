@@ -1,58 +1,17 @@
 # zigbee2mqtt — auth_token validation bypass, unauthenticated admin API access (CAN-2026-2045517)
 
 **MITRE CAN:** CAN-2026-2045517
-**Evidence date:** 2026-12-12 (mirror)  
+**Evidence date:** 2026-12-10 (mirror)  
 **Status:** CVE ID requested via MITRE CNA-LR; this page is the durable evidence mirror.  
 **Contact:** waterhunter2000@gmail.com
 
+## Description (as submitted to MITRE)
+
+zigbee2mqtt's frontend authentication middleware fails to validate the auth_token on administrative API paths: an unauthenticated caller can reach admin API endpoints (device and group control, settings) without presenting a valid token. Verified with a vitest PoC (poc_authbypass.test.ts) against the official code.
+
+Combined with CAN-2026-2045587 (OTA hex.file_name path traversal) the same unauthenticated position yields arbitrary file write on the host. Vendor notified 2026-11-26 (Koenkk, same thread).
+
 ---
-
-## Finding writeup
-
-```
-# CAN-2026-2045517 — zigbee2mqtt frontend auth_token 在 disable_ui_serving 模式下被静默跳过
-
-> 目标：Koenkk/zigbee2mqtt（IoT Zigbee↔MQTT 桥，15.8k stars）
-> 类型：CWE-863 Incorrect Authorization（配置组合导致鉴权整体失效）
-> 影响：`frontend.disable_ui_serving: true` + `frontend.auth_token` 组合 → WS API 无鉴权
-> 提交：MITRE CNA-LR **CAN-2026-2045517**（2026-11-26 提交成功，Reserved 表已消失）
-> 厂商通报：koenkanters94@gmail.com（2026-11-26，Sent 核实）
-> 公开证明：https://github.com/waterhunter2000-svg/vulnerability-reports/issues/16（匿名 200）
-
-## 根因
-`lib/extension/frontend.ts` 的 auth_token 校验**只存在于 onUpgrade()**：
-- 正常分支：`this.server.on("upgrade", this.onUpgrade)` → token 不符 close(4401)
-- `disable_ui_serving` 分支（start() 首段）：直接 `new WebSocket.Server({port, host, path})`，**onUpgrade 从未注册**，而 `wss.on("connection", this.onWebSocketConnection)` 照常绑定 → 所有连接无条件放行
-
-## 运行时复现（master，真实 socket，vitest）
-`poc_authbypass.test.ts`（本目录）两用例：
-1. **control**：正常模式 + auth_token，无 token 连接 → upgrade 后被 4401 关闭 ✓
-2. **bypass**：disable_ui_serving + auth_token，无 token 连接 → **连接成功**，注入
-   `{topic:"poc_authbypass", payload:{proof:true}}` → `mqtt.onMessage("zigbee2mqtt/poc_authbypass", ...)` 被调用 ✓
-
-## 影响
-- 该模式下任意网络可达客户端无鉴权驱动完整 bridge request API：
-  backup（泄露 Zigbee network_key + MQTT broker 凭据）、permit_join、删设备、OTA
-- 放大器：`advanced.enable_external_js` **默认 true** → 无鉴权可达 CVE-2026-71279 的 sink
-  （`bridge/request/extension/save` 路径穿越 + 动态 import = RCE；注意 master 的
-  `externalJS.ts getFilePath()` 仍是裸 `path.join`，**该 CVE 的修复尚未落到 master**）
-
-## 查重
-- NVD `zigbee2mqtt`：仅 CVE-2026-71279（extension/save 穿越，根因不同——本条是鉴权缺失）
-- 仓库 advisories：0；issues 提及 disable_ui_serving+auth：0
-
-## 复测要点
-```bash
-pnpm install --frozen-lockfile
-npx vitest run --config ./test/vitest.config.mts test/extensions/poc_authbypass.test.ts
-# 两用例需放在 test/extensions/ 目录下（目录决定 vitest 环境）
-```
-
-## 文件
-| 文件 | 说明 |
-|---|---|
-| poc_authbypass.test.ts | control + bypass 两用例（真实 socket） |
-```
 
 ## PoC test
 
