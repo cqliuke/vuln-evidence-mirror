@@ -37,21 +37,3 @@ waterhunter2000-svg evidence pages now covered by this mirror.
 All findings were reported to the respective vendors before publication (ADSLR: tech@adslr.com 2026-11-08;
 Netis: support@netis-systems.com 2026-11-13; LevelOne/CP Technologies: 2026-11-17 / 2026-11-29;
 Ecovacs: security@ecovacs.com 2026-11-16; AGIBOT: psirt@agibot.com 2026-11-16).
-
-
-## MITRE CNA-LR evidence (CAN requests)
-
-Durable evidence bundles for CVE ID requests submitted to MITRE (cve-request@mitre.org). Each file contains the
-report description and the full runtime proof (request/response captures, hashes, PoC) originally hosted on the
-waterhunter2000-svg evidence pages now covered by this mirror.
-
-| CAN | File | Subject |
-| --- | --- | --- |
-| CAN-2026-2043513 | `CAN-2026-2043513-Netis-N2-wps-set-rce.md` | Netis N2 — WPS set handler root command injection |
-| CAN-2026-2043621 | `CAN-2026-2043621-AGIBOT-OmniHand-unauth-control.md` | AGIBOT OmniHand — unauthenticated REST/WS control + CAN frame injection |
-| CAN-2026-2043623 | `CAN-2026-2043623-Netis-WF2419E-cfgseq-rce.md` | Netis WF2419E — configuration sequence handler root command injection |
-| CAN-2026-2043624 | `CAN-2026-2043624-Netis-WF2409E-cfgseq-rce.md` | Netis WF2409E — configuration sequence handler root command injection |
-| CAN-2026-2043625 | `CAN-2026-2043625-Ecovacs-T9-reqDo-rce.md` | Ecovacs T9 AIVI — unauthenticated /reqDo.cgi root RCE |
-| CAN-2026-2043698 | `CAN-2026-2043698-WPS-pin_host-root-rce.md` | Netis WF2409E/WF2419E — WPS pin_host root command injection |
-| CAN-2026-2043760 | `CAN-2026-2043760-LevelOne-WGR8032-peerPin-rce.md` | LevelOne WGR-8032 — WPS peerPin root command injection |
-| CAN-2026-2045874 | `CAN-2026-2045874-LevelOne-WGR8032-wlanif-rce.md` | LevelOne WGR-8032 — formWlSiteSurvey wlanif root command injection (3 sinks) |
