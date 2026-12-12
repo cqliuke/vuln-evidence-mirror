@@ -1,42 +1,16 @@
-# AGIBOT OmniHand REST/WS unauthenticated control + CAN injection (CAN-2026-2043621)
+# AGIBOT OmniHand SDK server — unauthenticated hand control API + CAN-frame injection client (CAN-2026-2043621)
 
 **MITRE CAN:** CAN-2026-2043621
-**Evidence date:** 2026-12-12 (mirror)  
-**Status:** CVE ID requested via MITRE CNA-LR; this page is the durable evidence mirror for the original report referenced in the request.  
+**Evidence date:** 2026-12-10 (mirror)  
+**Status:** CVE ID requested via MITRE CNA-LR; this page is the durable evidence mirror.  
 **Contact:** waterhunter2000@gmail.com
 
+## Description (as submitted to MITRE)
+
+The AGILINK OmniHand SDK (AgibotTech/agilink_omnihand_sdk), the official open-source SDK for AGIBOT's dexterous robotic hands, ships a control server (cpp/bin/omnihand/omnihand_server, also exposed as python -m omnihand_server) that provides the full robotic hand control API over HTTP and WebSocket on TCP port 8000, binding 0.0.0.0 by default and implementing no authentication of any kind. We verified the issues at runtime against the unmodified official binary (v1.1.11): no hand hardware is required to demonstrate them. (1) GET /health, GET /v1/hands and GET /v1/hands/methods?product_type=omnihand_2025 return data and the complete command catalog without credentials; the catalog includes motion commands such as set_joint_position, set_all_joint_positions and set_all_active_joint_angles, and the official openapi.yml declares security: [] (no security scheme). The WebSocket endpoint /ws accepts unauthenticated handshakes (HTTP 101). (2) POST /v1/hands accepts conn_method=zlgcan_tcp with an attacker-chosen host and port in conn_config; the server connects to the chosen TCP endpoint and begins emitting CANFD frames (verified: connection to a listener we controlled plus a 9-byte frame, server log line "ZLGCAN-WIFI connected to 127.0.0.1:9999 (channel 0)"), so an unauthenticated attacker can also use the service as a CAN-frame injection client toward any reachable endpoint. (3) CORS is fully open (Access-Control-Allow-Origin: * with GET, POST and DELETE), so any web page visited by an operator on the same network can drive the local hand API from the browser. Impact: an unauthenticated attacker on the robot's network can issue hand motion commands (physical safety) and pivot CAN traffic toward reachable industrial endpoints. CVSS 3.1: AV:A/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:H (8.3). CWE-306 with a CWE-918 component. Proof: https://github.com/waterhunter2000-svg/vulnerability-reports/issues/11 . Vendor notified at psirt@agibot.com on 2026-11-16 under their coordinated vulnerability disclosure policy; AGIBOT has no CNA, so MITRE CNA-LR assignment is requested. Public disclosure planned 2027-02-14 (90 days).
+
+
 ---
-
-## Finding writeup
-
-```
-# FINDING-01: AGIBOT OmniHand Server — 无认证机器人手部控制 + 任意 TCP/CAN 注入（CWE-306 + CWE-918）
-
-**状态：MITRE CNA-LR 已受理 — CAN-2026-2043621 submitted（2026-11-16）| 运行时 PoC 完成（无真机，官方二进制直跑）| 查重：NVD "agibot" = 0 条**
-
-## 产品
-- AGILINK OmniHand SDK v1.1.11（官方 GitHub AgibotTech/agilink_omnihand_sdk，Mulan PSL v2，2026 维护）
-- 提供手部 REST/WebSocket 控制服务器 `omnihand_server`（C++ Crow 框架，默认 `0.0.0.0:8000`）
-
-## 漏洞（全部运行时实测）
-1. **无认证**（CWE-306）：`/health`、`/v1/hands`、`/v1/hands/methods?product_type=...`（无需会话即返回完整命令目录，含 `set_all_joint_positions`/`set_all_active_joint_angles` 动作命令）、`/ws` WebSocket（101 Switching Protocols）
-2. **任意 TCP 外连 + CAN 帧注入**（CWE-918 类）：`POST /v1/hands` 可创建会话 `conn_method=zlgcan_tcp`, `conn_config.host/port` 由请求方任意指定 —— 实测服务器连接 `127.0.0.1:9999` 并发送 9 字节 CAN 帧 `55 50 06 00 00 02 0b 01 0b`（日志 `[ZLGCAN-WIFI] connected to ...`），即把服务器变成可向任意可达 TCP 端点写 CANFD 帧的网络客户端
-3. **CORS 通配**：`Access-Control-Allow-Origin: *` + `Allow-Methods: GET, POST, DELETE` ⇒ 浏览器侧攻击链：操作员访问的任意网页 JS 可直接驱动机器人手部 API
-
-## 影响
-- 同一网络内任何未认证端点可枚举并调用灵巧手运动命令（物理安全），或把服务器用作内网 CAN 注入跳板
-- CVSS 建议 8.3–9.1（AV:A/AV:N, AC:L, PR:N, UI:N, I:C/I:H/A:H）
-
-## 证据
-evidence_20261116.txt（七段运行时抓取+服务器日志+nc 收包 hex）
-
-## 披露
-- 厂商：psirt@agibot.com（官方 CVD，scope 明文含灵巧手/主控/中间件）→ 90 天协调
-- CVE：智元非 CNA → **MITRE CNA-LR 已提交：CAN-2026-2043621（11-16，门户确认 "submission was successfully updated"；单通道=不再投 VulDB）**
-- 证明页：https://github.com/waterhunter2000-svg/vulnerability-reports/issues/11（匿名 200）
-- 门户工具与操作实录：`mitre_tools/`（六字段注入 + 真实 Cmd+V + `#post1` 提交 + `#errList` 校验定位）
-- 真机补充（用户 136 台 X2 测试资产）：validate_on_robot.sh 只读探针，待有真机时追加
-```
 
 ## Runtime PoC evidence
 
