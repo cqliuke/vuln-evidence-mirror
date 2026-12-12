@@ -37,3 +37,21 @@ waterhunter2000-svg evidence pages now covered by this mirror.
 All findings were reported to the respective vendors before publication (ADSLR: tech@adslr.com 2026-11-08;
 Netis: support@netis-systems.com 2026-11-13; LevelOne/CP Technologies: 2026-11-17 / 2026-11-29;
 Ecovacs: security@ecovacs.com 2026-11-16; AGIBOT: psirt@agibot.com 2026-11-16).
+
+
+### Additional CNA-LR requests (evidence bundles)
+
+| CAN | File | Subject |
+| --- | --- | --- |
+| CAN-2026-2045486 | `CAN-2026-2045486-rosbridge-CSWSH-takeover.md` | rosbridge_suite — cross-origin WebSocket hijack |
+| CAN-2026-2045517 | `CAN-2026-2045517-z2m-auth-bypass.md` | zigbee2mqtt — auth_token validation bypass |
+| CAN-2026-2045587 | `CAN-2026-2045587-z2m-OTA-traversal.md` | zigbee2mqtt — OTA hex.file_name path traversal |
+| CAN-2026-2045608 | `CAN-2026-2045608-rosbridge-DoS.md` | rosbridge_suite — unauthenticated CPU DoS |
+| CAN-2026-2045070 | `CAN-2026-2045070-CSAI-skills-path-traversal.md` | CyberStrikeAI — Skills path traversal |
+| CAN-2026-2044057 | `CAN-2026-2044057-iKuai-upgrade-json-rce.md` | iKuai — upgrade package JSON injection RCE |
+| CAN-2026-2044058 | `CAN-2026-2044058-iKuai-tar-symlink-traversal.md` | iKuai — upgrade tar symlink traversal |
+| CAN-2026-2044112 | `CAN-2026-2044112-iKuai-sqli-fileio.md` | iKuai — base64 SQL injection with file I/O |
+| CAN-2026-2045955 | `CAN-2026-2045955-iKuai-file-mgmt-rm-traversal.md` | iKuai — file_mgmt remove traversal (root deletion) |
+| CAN-2026-2045957 | `CAN-2026-2045957-iKuai-backup-traversal.md` | iKuai — backup upload traversal (root read/write) |
+
+In total this mirror hosts durable evidence for 18 CNA-LR CVE ID requests submitted to MITRE.
