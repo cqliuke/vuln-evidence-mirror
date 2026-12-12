@@ -1,73 +1,15 @@
-# rosbridge_suite — unauthenticated O(n^2) JSON extraction CPU DoS + second unbounded-sleep sink (CAN-2026-2045608)
+# rosbridge_suite — unauthenticated O(n^2) JSON extraction CPU DoS + unbounded-sleep sink (CAN-2026-2045608)
 
 **MITRE CAN:** CAN-2026-2045608
-**Evidence date:** 2026-12-12 (mirror)  
+**Evidence date:** 2026-12-10 (mirror)  
 **Status:** CVE ID requested via MITRE CNA-LR; this page is the durable evidence mirror.  
 **Contact:** waterhunter2000@gmail.com
 
+## Description (as submitted to MITRE)
+
+rosbridge_suite's JSON extraction logic performs unbounded quadratic work on attacker-controlled WebSocket message sizes: one unauthenticated message pins the worker CPU (measured 101.74% of one core, lock-up lasting 8 minutes) causing denial of service. A second sink — send() with an attacker-controlled message_intervall — performs an unbounded sleep (blocking stall). Runtime three-state evidence included. Vendors notified (Fictionlab + security@openrobotics.org).
+
 ---
-
-## Finding writeup
-
-```
-# CAN-2026-2045608 — rosbridge Protocol.incoming O(n²) JSON 提取循环 DoS
-
-> 目标：RobotWebTools/rosbridge_suite（全维护分支）
-> 类型：CWE-400 Uncontrolled Resource Consumption（协议层 CPU DoS）
-> 提交：MITRE CNA-LR **CAN-2026-2045608**（2026-11-26 提交成功，Reserved 表已消失）
-> 厂商通报：bsowa123@gmail.com + security@openrobotics.org（2026-11-26，第 3 封同审计报告，Sent 核实）
-> 公开证明：https://github.com/waterhunter2000-svg/vulnerability-reports/issues/17（匿名 200）
-
-## 根因
-`rosbridge_library/src/rosbridge_library/protocol.py` `Protocol.incoming()`（L165-172）：
-```python
-opening_brackets = [i for i, letter in enumerate(self.buffer) if letter == "{"]
-closing_brackets = [i for i, letter in enumerate(self.buffer) if letter == "}"]
-for start in opening_brackets:
-    for end in closing_brackets:
-        try:
-            msg = self.deserialize(self.buffer[start : end + 1])
-```
-整体反序列化失败时对缓冲区做 **O(开口×闭口) 次 json.loads**；失败时缓冲区**永不清理**
-（后续每条消息重复全量二次方扫描）。
-
-## 实测
-| 层级 | 结果 |
-|---|---|
-| 逻辑层（容器内逐字算法） | n=2000 → 7.05s；n=4000 → 28.73s（严格二次方） |
-| 端到端（真实 RosbridgeProtocol） | **一条 8,000 字节 WS 消息 → 容器 CPU 101.74%，锁死 8 分钟+**（观察窗口内人工中止），期间正常消息无法处理 |
-
-## 影响
-默认无鉴权 rosbridge：单个未认证客户端一条 8KB 消息 → 桥控制面分钟级~持续不可用。
-机器人桥不可用=安全相关 DoS。
-
-## 查重
-- NVD `rosbridge`：0 条；仓库 GHSA 仅 params_glob（无关）
-- issues 搜索 incoming buffer/bracket/quadratic：无覆盖此循环的条目（相关 perf 修复为别处代码路径）
-
-## 文件
-| 文件 | 说明 |
-|---|---|
-| poc_dos_logic.py | 逻辑层量级验证脚本（可复现 7s/28.7s） |
-| evidence_20261126.txt | 端到端 CPU 101.74% + 消息阻塞证据 |
-
-
-## 附：第二 DoS sink（2026-11-28 夜间新增，运行时三态全过）
-
-`protocol.py L214-215`：客户端任意消息可设 `message_intervall`（仅 is_number 校验，**无上限**）；
-L287/L291：`send()` 尾部 `time.sleep(delay_between_messages)`；
-`rosbridge_websocket.py L289`：SingleThreadedExecutor 单线程共享全部客户端。
-
-| 层级 | 结果 |
-|---|---|
-| 基线 | 受害者 B 订阅 /chatter，4 秒收 10 条 |
-| 攻击 | A 订阅同主题 + `message_intervall: 999999999` |
-| 受害 | B 5 秒收 0 条 ✓；新客户端 C 5 秒收 0 条 ✓ |
-
-运行时脚本：`poc_intervall_dos.py`（B before/after + 新客户端 C 三探针）。
-厂商邮件④（11-28 Sent）+ issues/17 评论追加 + MITRE update 邮件已发。
-独立 sink（发送路径 vs 解析路径，同 CWE-400 族），MITRE 可拆分或合并出号均可。
-```
 
 ## Runtime PoC evidence
 
